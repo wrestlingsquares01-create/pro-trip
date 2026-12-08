@@ -1,0 +1,17 @@
+let gps=null,mainMapObj,miniMapObj,layer;
+function dist(i){let p=places[i];return Math.hypot((gps[0]-p[3])*111,(gps[1]-p[4])*98)}
+function maps(){
+if(!window.L){for(let id of ['mainMap','dashboardMap'])html(id,link('Bikaner Rajasthan'));return}
+let center=gps||[28.0229,73.3187];
+if($('home')&&!$('home').hidden&&!miniMapObj){miniMapObj=make('dashboardMap');if(gps)L.marker(gps).addTo(miniMapObj)}
+if($('map')&&!$('map').hidden&&!mainMapObj){mainMapObj=make('mainMap');layer=L.layerGroup().addTo(mainMapObj);pins('all')}
+for(let m of [mainMapObj,miniMapObj])m?.invalidateSize();
+function make(id){let m=L.map(id).setView(center,13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(m);return m}}
+function pins(kind){layer?.clearLayers();if(gps&&layer)L.marker(gps).bindPopup('Your location').addTo(layer);
+if(['all','tourist'].includes(kind)){show('mapSearchResults',false);places.forEach((p,i)=>{if(layer)L.circleMarker([p[3],p[4]],{color:'#aa4011',radius:8,fillOpacity:.8}).bindTooltip(p[0]).on('click',()=>pick(i)).addTo(layer)})}
+else searchMap(({toilet:'public toilets',transport:'bus stops',food:'restaurants'}[kind]||kind)+(gps?' near '+gps.join(','):' Bikaner'))}
+function pick(i){selected=i;let p=places[i];mainMapObj?.setView(p.slice(3,5),15);show('selectedPlacePanel');put('selectedPlaceName',p[0]);put('selectedPlaceAddress','Approximate pin. Use Navigate to verify the entrance.');put('selectedPlaceDistance',gps?dist(i).toFixed(1)+' km straight line':'Enable GPS');put('selectedPlaceDuration','Check Maps');put('selectedPlaceCost','Confirm locally')}
+function searchMap(q){show('mapSearchResults');html('mapSearchResults',places.map((p,i)=>p[0].toLowerCase().includes(q.toLowerCase())?btn('pin',p[0],i):'').join(' ')+link(q))}
+function nearby(){if(!gps)return;let r=+val('nearbyRadius')/1000;html('nearbyPlacesGrid',places.map((_,i)=>i).filter(i=>dist(i)<=r).sort((a,b)=>dist(a)-dist(b)).map(card).join('')||'No saved sights in radius. Try a larger radius.')}
+function locate(){if(!navigator.geolocation)return info('GPS','Use HTTPS or localhost.');navigator.geolocation.getCurrentPosition(p=>{gps=[p.coords.latitude,p.coords.longitude];let s=gps.map(x=>x.toFixed(5)).join(', ');for(let id of ['mapCurrentLocation','currentLocationName','hunterLocation','emergencyLocationText'])put(id,s);for(let id of ['gpsStatusText','mapCoordinateStatus','locationAccuracy','emergencyLocationAccuracy'])put(id,'GPS snapshot ±'+Math.round(p.coords.accuracy)+' m');for(let m of [miniMapObj,mainMapObj])m?.setView(gps,15);if(miniMapObj){miniMapObj.remove();miniMapObj=null}maps();pins('all');nearby();catalogue()},()=>info('GPS','Location nahi mili. HTTPS/localhost aur permission check karo.'),{timeout:12000})}
+async function weather(){try{let j=await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=28.02&longitude=73.31&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,precipitation&timezone=Asia%2FKolkata')).json(),w=j.current;for(let id of ['headerTemperature','weatherTemperature'])put(id,w.temperature_2m+'°C');put('weatherHumidity',w.relative_humidity_2m+'%');put('weatherWind',w.wind_speed_10m+' km/h');put('weatherFeelsLike',w.apparent_temperature+'°C');put('weatherCondition','Open-Meteo · '+w.time.replace('T',' '));put('weatherAdvice',w.precipitation?'Rain reported. Indoor stop consider karo.':'Outdoor plan se pehle weather dobara check kar lena.')}catch{put('weatherCondition','Weather unavailable · Retry when online')}}

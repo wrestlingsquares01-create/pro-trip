@@ -1,0 +1,3 @@
+const cacheName='hunter-'+self.registration.scope+'-1';
+self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./index.html','./style.css','./responsive.css','./fort.svg','./script.js','./map.js','./hunter.js','./trip.js','./places.js','./budget.js','./manifest.json','./192.png','./512.png']))));
+self.addEventListener('fetch',e=>{let r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;e.respondWith(fetch(r).then(async res=>{if(res.ok&&(await caches.match(r,{cacheName})))await (await caches.open(cacheName)).put(r,res.clone());return res}).catch(async()=>await caches.match(r,{cacheName})||(r.mode==='navigate'?await caches.match('./index.html',{cacheName}):Response.error())))});
